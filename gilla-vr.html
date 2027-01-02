@@ -426,7 +426,7 @@ Object.entries({lobby:5,vent:4,wheelie:45,shop:4,infection:12}).forEach(([k,v])=
 let cur=lobby, vel=V(), riding=null, bike=null, msgT=0, wheelT=0;
 const hud=label(camera,"",0,-.28,-.9,.6,0,true); hud.material.depthTest=false; hud.renderOrder=9;
 const selfTag=label(camera,"",0,.32,-1,.8,0,true); selfTag.material.depthTest=false; selfTag.renderOrder=9;
-let msg="";
+let msg="", countT=0, lastCount=save.bananas;
 function say(t){ msg=t; msgT=3; }
 function go(name){
   cur.g.visible=false; cur=areas[name]; cur.g.visible=true;
@@ -838,7 +838,11 @@ function frame(){
   const eye=headPos(); pinScreen.rotation.y=Math.atan2(eye.x-pinScreen.position.x, eye.z-pinScreen.position.z);
   msgT-=dt;
   selfTag.set((save.name||"Gorilla")+(save.tag?" ["+save.tag+"]":""));
-  hud.set((msgT>0?msg+" | ":"")+save.bananas+" bananas");
+  // the banana count pops up only when you get some
+  if(save.bananas>lastCount) countT=3;
+  lastCount=save.bananas; countT-=dt;
+  const lines=[]; if(msgT>0) lines.push(msg); if(countT>0) lines.push(save.bananas+" bananas");
+  hud.visible=lines.length>0; if(hud.visible) hud.set(lines.join(" | "));
   renderer.render(scene,camera);
 }
 function label3(o,t){ if(!o.tag) o.tag=label(o.a.head,t,0,.45,0,.4,Math.PI); }
