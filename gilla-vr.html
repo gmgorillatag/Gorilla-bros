@@ -252,10 +252,10 @@ function buyItem(k){
 let typed="";
 box(lobby.g,0x222222,0,1.9,6.6,2.6,1.4,.1);
 // tall stool in front of the computer screen
-[-.17,.17].forEach(dx=>[-.17,.17].forEach(dz=>box(lobby.g,0x222222,.25+dx,.39,4.45+dz,.06,.78,.06)));
-box(lobby.g,0x222222,.25,.25,4.45,.4,.04,.4); // foot rest
-cyl(lobby.g,0x8b5a2b,.25,.82,4.45,.3,.1);      // seat
-lobby.solids.push({x0:0,x1:.5,y0:0,y1:.87,z0:4.2,z1:4.7});
+[-.17,.17].forEach(dx=>[-.17,.17].forEach(dz=>box(lobby.g,0x222222,.25+dx,.29,4.45+dz,.06,.58,.06)));
+box(lobby.g,0x222222,.25,.18,4.45,.4,.04,.4); // foot rest
+cyl(lobby.g,0x8b5a2b,.25,.62,4.45,.3,.1);      // seat
+lobby.solids.push({x0:0,x1:.5,y0:0,y1:.67,z0:4.2,z1:4.7});
 const screen=label(lobby.g,"CODE: ----",0,2.2,6.53,2.2,Math.PI);
 const status=label(lobby.g,"Type 4 numbers",0,1.6,6.53,2.2,Math.PI);
 box(lobby.g,0x5a3a1e,.25,.247,5.43,3.5,.494,.95); // computer desk
