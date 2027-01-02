@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Gilla VR</title>
+<title>Gorilla Bros</title>
 <style>
 body{margin:0;overflow:hidden;background:#123;font-family:sans-serif}
 #help{position:fixed;left:8px;top:8px;color:#fff;background:#0008;padding:8px;border-radius:6px;font-size:13px;max-width:280px}
@@ -11,7 +11,7 @@ body{margin:0;overflow:hidden;background:#123;font-family:sans-serif}
 </style>
 </head>
 <body>
-<div id="help"><b>Gilla VR</b><br>Headset: hit the ground with your controllers and push to move.<br>Computer test: WASD move, drag to look, Space jump, E press button, R ride bike, W throttle, Q wheelie.</div>
+<div id="help"><b>Gorilla Bros</b><br>Headset: hit the ground with your controllers and push to move.<br>Computer test: WASD move, drag to look, Space jump, E press button, R ride bike, W throttle, Q wheelie.</div>
 <button id="vr" disabled>Checking for VR...</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
@@ -80,6 +80,7 @@ function walls(a,half,h,c){
   solid(a,c,-half,h/2,0,.5,h,half*2); solid(a,c,half,h/2,0,.5,h,half*2);
 }
 function button(a,x,y,z,text,fn,color=0xe02020){
+  y*=.55; // buttons sit lower
   cyl(a.g,0x444444,x,y/2,z,.06,y);
   const cap=cyl(a.g,color,x,y+.04,z,.13,.08);
   const l=label(a.g,text,x,y+.35,z,.9);
@@ -106,6 +107,22 @@ function trees(a,n,half,avoid){
 }
 
 // ---------- gorillas ----------
+// hand: long tapered forearm, palm, four fingers and a thumb that curl when you squeeze
+const armG=new THREE.CylinderGeometry(.07,.1,.42,10);
+function makeHand(color){
+  const root=new THREE.Group(), meshes=[], fingers=[];
+  const part=(par,x,y,z,w,h,d)=>{ const m=box(par,color,x,y,z,w,h,d); meshes.push(m); return m; };
+  const arm=new THREE.Group(); arm.position.z=.32; root.add(arm);
+  const fa=new THREE.Mesh(armG,M(color)); fa.rotation.x=Math.PI/2; arm.add(fa); meshes.push(fa);
+  part(root,0,0,0,.15,.1,.16);
+  [-.05,-.017,.017,.05].forEach(x=>{ const f=new THREE.Group(); f.position.set(x,0,-.08); root.add(f); part(f,0,0,-.04,.032,.05,.08); fingers.push(f); });
+  const thumb=new THREE.Group(); thumb.position.set(-.085,0,-.02); thumb.rotation.y=.5; root.add(thumb); part(thumb,-.02,0,-.03,.04,.05,.07);
+  return {root,meshes,
+    paint(c){ meshes.forEach(m=>m.material=M(c)); },
+    curl(v){ fingers.forEach(f=>f.rotation.x=-v*1.3); thumb.rotation.x=-v*.6; }
+  };
+}
+
 function gorilla(color){
   const g=new THREE.Group(), fur=[];
   const head=new THREE.Group(), body=new THREE.Group(), hl=new THREE.Group(), hr=new THREE.Group();
@@ -115,9 +132,10 @@ function gorilla(color){
   [-1,1].forEach(s=>{ ball(head,0xffffff,s*.06,.03,-.2,.03); ball(head,0x000000,s*.06,.03,-.228,.015); fur.push(ball(head,color,s*.2,.04,0,.06)); });
   ball(head,0x222222,0,-.06,-.21,.04,.025,.02);
   fur.push(ball(body,color,0,-.4,0,.3,.34,.22)); ball(body,0xc8a080,0,-.4,-.15,.18,.24,.1);
-  [hl,hr].forEach(h=>fur.push(ball(h,color,0,0,0,.11,.08,.13)));
+  const handL=makeHand(color), handR=makeHand(color);
+  hl.add(handL.root); hr.add(handR.root); fur.push(...handL.meshes,...handR.meshes);
   head.position.y=1.4; body.position.y=1.4; hl.position.set(-.4,.8,-.1); hr.position.set(.4,.8,-.1);
-  const o={g,head,body,hl,hr,worn:{head:null,body:null,food:null},
+  const o={g,head,body,hl,hr,hands:{l:handL,r:handR},worn:{head:null,body:null,food:null},
     paint(c){ if(o.c===c) return; o.c=c; fur.forEach(m=>m.material=M(c)); },
     wear(slot,id){
       if(o.worn[slot]===id) return; o.worn[slot]=id;
@@ -163,7 +181,26 @@ function makeBike(id){
 // ---------- LOBBY ----------
 const lobby=area("lobby",0,30,0x55aa44,0x87ceeb,V(0,0,3));
 walls(lobby,14,3,0x8b6b4a);
-label(lobby.g,"GILLA",0,3.6,-13.7,7);
+label(lobby.g,"GORILLA BROS",0,3.6,-13.7,7);
+const board=(()=>{
+  const cv=document.createElement("canvas"); cv.width=512; cv.height=320;
+  const tex=new THREE.CanvasTexture(cv);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.25),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+  m.position.set(-13.5,2.6,0); m.rotation.y=Math.PI/2; lobby.g.add(m);
+  return {set(lines){
+    const c=cv.getContext("2d"); c.fillStyle="#1b1b24"; c.fillRect(0,0,512,320);
+    c.fillStyle="#ffe135"; c.font="bold 44px sans-serif"; c.textAlign="center"; c.fillText("TOP BANANAS",256,60);
+    c.fillStyle="#fff"; c.font="36px sans-serif"; c.textAlign="left";
+    lines.forEach((l,i)=>c.fillText(l,40,120+i*40)); tex.needsUpdate=true;
+  }};
+})();
+let boardT=0;
+function updateBoard(){
+  const rows=[{n:"You",b:save.bananas}];
+  Object.keys(others).forEach((k,i)=>rows.push({n:"Player "+(i+1),b:others[k].bananas||0}));
+  rows.sort((a,b)=>b.b-a.b);
+  board.set(rows.slice(0,6).map((r,i)=>(i+1)+". "+r.n+"  "+r.b));
+}
 button(lobby,-3,1,-4,"WHEELIE MODE",()=>go("wheelie"));
 button(lobby,3,1,-4,"INFECTION MODE",()=>{go("infection"); startRound();});
 button(lobby,0,1,-7,"HOUSE",()=>go("house"),0xffaa00);
@@ -190,19 +227,36 @@ function buyItem(k){
 // computer: join codes + admin code
 let typed="";
 box(lobby.g,0x222222,0,1.9,6.6,2.6,1.4,.1);
+solid(lobby,0x8b5a2b,-4,.11,7,1.1,.22,1.1); // stool: low enough to step onto
 const screen=label(lobby.g,"CODE: ----",0,2.2,6.53,2.2,Math.PI);
 const status=label(lobby.g,"Type 4 numbers",0,1.6,6.53,2.2,Math.PI);
 function key(x,z,t,fn){ const b=button(lobby,x,.9,z,t,fn,0x888888); b.label.scale.set(.3,.6,1); b.label.position.y-=.18; }
 for(let i=0;i<10;i++) key(1.2-(i%5)*.4, 5.2+Math.floor(i/5)*.45, String(i), ()=>{typed=(typed+i).slice(-4); screen.set("CODE: "+typed);});
 key(-1.2,5.2,"HOST",()=>host()); key(-1.2,5.65,"JOIN",()=>join());
 key(1.7,5.2,"CLEAR",()=>{typed="";screen.set("CODE: ----");});
-key(1.7,5.65,"ADMIN",()=>{ if(typed===ADMIN_CODE){admin=true; panel.g.visible=true; say("Admin unlocked");} else say("Wrong code"); typed=""; screen.set("CODE: ----"); });
+const NAMES=["Gorilla","Kong","Silverback","Banana","Bro","Jungle","King","Stomp"];
+function cycleName(){
+  const i=NAMES.indexOf(save.name);
+  save.name=NAMES[(i+1)%NAMES.length]; store(); say("Name: "+save.name);
+}
+key(1.7,5.65,"CHANGE NAME",cycleName);
 
 // the vent
 box(lobby.g,0x777777,-11,.6,-11,1.4,1.2,.4);
 for(let i=0;i<5;i++) box(lobby.g,0x222222,-11,.25+i*.17,-10.79,1.1,.06,.02);
 label(lobby.g,"ADMIN ONLY",-11,1.6,-10.8,1.4);
 button(lobby,-11,.8,-10,"OPEN VENT",()=>admin?go("vent"):say("Admin only!"));
+// PIN pad by the vent (unlocks admin)
+let pin="";
+const pinScreen=label(lobby.g,"PIN: ----",-8.6,1.9,-10,1.3);
+const PAD=[["1","2","3"],["4","5","6"],["7","8","9"],["CLR","0","OK"]];
+PAD.forEach((row,r)=>row.forEach((t,c)=>button(lobby,-8.2-r*.45,.9,-11.5+c*.5,t,()=>pressPin(t),0x888888)));
+function pressPin(t){
+  if(t==="CLR") pin="";
+  else if(t==="OK"){ if(pin===ADMIN_CODE){admin=true; panel.g.visible=true; say("Admin unlocked");} else say("Wrong PIN"); pin=""; }
+  else pin=(pin+t).slice(-4);
+  pinScreen.set("PIN: "+"*".repeat(pin.length)+"-".repeat(4-pin.length));
+}
 for(let i=0;i<14;i++) banana(lobby,rnd(12),.3,rnd(12));
 
 // admin panel: floats in lobby, only shown on the admin's own device
@@ -241,6 +295,8 @@ button(vent,0,1,-4,"GROW",()=>setScale(rig.scale.x*1.4));
 button(vent,1,1,-4,"NORMAL",()=>setScale(1));
 button(vent,3.5,1,-4,"CROWN",()=>wearItem("crown"),0xffcc00);
 button(vent,4.5,1,-4,"CAPE",()=>wearItem("galaxy"),0x8833cc);
+const TAGS=["OWNER","CO OWNER","ADMIN"];
+TAGS.forEach((t,i)=>button(vent,-5+i*1.5,1,-2,t+" TAG",()=>{ save.tag=save.tag===t?null:t; store(); say(save.tag?"Tag: "+t:"Tag removed"); },0xffaa00));
 button(vent,0,1,5.5,"LEAVE VENT",()=>go("lobby"));
 function setScale(s){
   s=Math.min(4,Math.max(.3,s));
@@ -314,6 +370,7 @@ const bots=[0,1,2,3].map(i=>{ const a=gorilla(colors[i+1]); inf.g.add(a.g); a.g.
 // ---------- moving between areas ----------
 let cur=lobby, vel=V(), riding=null, bike=null, msgT=0, wheelT=0;
 const hud=label(camera,"",0,-.28,-.9,.6); hud.material.depthTest=false; hud.renderOrder=9;
+const selfTag=label(camera,"",0,.32,-1,.8); selfTag.material.depthTest=false; selfTag.renderOrder=9;
 let msg="";
 function say(t){ msg=t; msgT=3; }
 function go(name){
@@ -335,8 +392,8 @@ function headPos(){ const v=V(); camera.getWorldPosition(v); return v; }
 const hands=[0,1].map(i=>{
   const c=renderer.xr.getController(i), grip=renderer.xr.getControllerGrip(i);
   rig.add(c,grip);
-  const m=ball(grip,save.color,0,0,0,.07,.055,.09);
-  const h={c,grip,m,side:i?"right":"left",pad:null,last:null,touch:false,rel:V()};
+  const hand=makeHand(save.color); grip.add(hand.root);
+  const h={c,grip,hand,side:i?"right":"left",pad:null,last:null,touch:false,rel:V(),curl:0};
   c.addEventListener("connected",e=>{h.side=e.data.handedness; h.pad=e.data.gamepad;});
   return h;
 });
@@ -541,7 +598,10 @@ function apply(d){
   o.a.g.scale.setScalar(1);
   o.a.paint(lavaSet.has(d.id)&&d.area==="infection"?LAVA:d.color);
   ["head","body","food"].forEach(s=>o.a.wear(s,d[s]));
-  o.pos=d.h;
+  if(d.name!==o.nameText){ o.nameText=d.name; if(o.nameLbl){ o.a.head.remove(o.nameLbl); o.nameLbl=null; } if(d.name) o.nameLbl=label(o.a.head,d.name,0,.62,0,.6); }
+  if(d.tag!==o.tagName){ o.tagName=d.tag; if(o.nameTag){ o.a.head.remove(o.nameTag); o.nameTag=null; } if(d.tag) o.nameTag=label(o.a.head,d.tag,0,.86,0,.6); }
+  o.pos=d.h; o.bananas=d.bananas;
+  o.a.hands.l.curl(d.gl||0); o.a.hands.r.curl(d.gr||0);
 }
 
 // ---------- infection (the host, or solo player, is in charge) ----------
@@ -635,7 +695,7 @@ function frame(){
 
   // my own look: hands and held items
   const lavaMe=cur===inf&&lavaSet.has(myId());
-  hands.forEach(h=>h.m.material=M(lavaMe?LAVA:save.color));
+  hands.forEach(h=>{ h.hand.paint(lavaMe?LAVA:save.color); h.curl=h.pad&&h.pad.buttons[1]?h.pad.buttons[1].value:0; h.hand.curl(h.curl); });
   const held=rh.grip.getObjectByName("held");
   if(!held||held.userData.id!==save.food){
     hands.forEach(h=>{ const o=h.grip.getObjectByName("held"); if(o) h.grip.remove(o); });
@@ -655,7 +715,7 @@ function frame(){
     const f=V(); camera.getWorldDirection(f);
     const arr=v=>[v.x,v.y,v.z];
     const l=hands.find(h=>h!==rh).grip.getWorldPosition(V()), r=rh.grip.getWorldPosition(V());
-    send({t:"state",id:myId(),area:cur.name,h:arr(head),l:arr(l),r:arr(r),yaw:Math.atan2(-f.x,-f.z),color:save.color,head:save.head,body:save.body,food:save.food});
+    send({t:"state",id:myId(),area:cur.name,h:arr(head),l:arr(l),r:arr(r),yaw:Math.atan2(-f.x,-f.z),color:save.color,head:save.head,body:save.body,food:save.food,tag:save.tag,bananas:save.bananas,name:save.name,gl:hands.find(h=>h!==rh).curl,gr:rh.curl});
     if(!hostConn) send({t:"bots",b:bots.map(b=>[b.a.g.position.x,b.a.g.position.z,b.a.g.rotation.y,b.lava])});
   }
 
@@ -663,7 +723,10 @@ function frame(){
   const ids=conns.map(c=>c.pid);
   panel.rows.forEach((r,i)=>{ r.peer=ids[i]||null; r.b.label.set(r.peer?"BAN P"+(i+1)+" 3 DAYS":"(empty)"); const o=others[r.peer]; if(o) label3(o,"P"+(i+1)); });
 
+  boardT-=dt; if(boardT<=0){ boardT=1; updateBoard(); }
+  const eye=headPos(); pinScreen.rotation.y=Math.atan2(eye.x-pinScreen.position.x, eye.z-pinScreen.position.z);
   msgT-=dt;
+  selfTag.set((save.name||"Gorilla")+(save.tag?" ["+save.tag+"]":""));
   hud.set((msgT>0?msg+" | ":"")+save.bananas+" bananas");
   renderer.render(scene,camera);
 }
