@@ -617,6 +617,35 @@ function walk(dt){
   if(cur.water.some(w=>Math.hypot(feet.x-w.x,feet.z-w.z)<w.r) && rig.position.y<.2){ vel.x*=.9; vel.z*=.9; }
 }
 
+// ---------- hand held mod menu: hold the top button (Y) on the left controller ----------
+const menu=new THREE.Group(); menu.visible=false; menu.position.set(.03,.17,-.04); menu.rotation.x=-.5;
+label(menu,"MOD MENU",0,.13,0,.24,0,true);
+const menuKeys=[
+  [()=>"FLY "+(mods.fly?"ON":"OFF"), ()=>{mods.fly=!mods.fly;}],
+  [()=>"0 GRAV "+(mods.zero?"ON":"OFF"), ()=>{mods.zero=!mods.zero;}],
+  [()=>"BANANAS", ()=>{spawnBananas(cur,rig.position,20); send({t:"bananas",area:cur.name,x:rig.position.x,z:rig.position.z});}],
+  [()=>"SHRINK", ()=>setScale(rig.scale.x*.7)],
+  [()=>"GROW", ()=>setScale(rig.scale.x*1.4)],
+  [()=>"NORMAL", ()=>setScale(1)]
+].map(([text,fn],i)=>{
+  const k=label(menu,text(),(i%2?.068:-.068),.07-Math.floor(i/2)*.055,0,.125,0,true);
+  return {k,text,fn,down:false};
+});
+function modMenu(){
+  const left=hands.find(h=>h.side==="left")||hands[0], right=rightHand();
+  const show=admin&&renderer.xr.isPresenting&&pressed(left,5);
+  if(show&&menu.parent!==left.grip) left.grip.add(menu);
+  const opened=show&&!menu.visible; menu.visible=show;
+  if(!show) return;
+  rig.updateMatrixWorld(true);
+  const tip=right.grip.getWorldPosition(V());
+  menuKeys.forEach(b=>{
+    const touch=tip.distanceTo(b.k.getWorldPosition(V()))<.04*rig.scale.x;
+    if(touch&&!b.down&&!opened) b.fn();
+    b.down=touch; b.k.scale.setScalar(touch?.88:1); b.k.set(b.text());
+  });
+}
+
 // ---------- my body, arms and reflection ----------
 function selfUpdate(color){
   rig.updateMatrixWorld(true);
@@ -822,6 +851,7 @@ function frame(){
   selfUpdate(lavaMe?LAVA:save.color);
 
   infection(dt);
+  modMenu();
 
   // send my gorilla to friends
   netT+=dt;
