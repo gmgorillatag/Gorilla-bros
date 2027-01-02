@@ -216,7 +216,6 @@ function updateBoard(){
 }
 button(lobby,-3,1,-4,"WHEELIE MODE",()=>go("wheelie"));
 button(lobby,3,1,-4,"INFECTION MODE",()=>{go("infection"); startRound();});
-button(lobby,0,1,-7,"HOUSE",()=>go("house"),0xffaa00);
 const colors=[0x6b4a2f,0x222222,0xdddddd,0xcc2222,0x2255dd,0x22aa44,0xff66cc,0x8833cc,0xffcc00];
 label(lobby.g,"CHANGE COLOR",-7,1.8,-3,1.8,Math.PI/2);
 colors.forEach((c,i)=>button(lobby,-7,1,-2+i*.6,"",()=>{save.color=c;store();},c).label.visible=false);
@@ -302,12 +301,19 @@ for(let i=0;i<4;i++){
   panel.rows.push(row);
 }
 
-// ---------- HOUSE ----------
-const house=area("house",1000,8,0xb5824f,0x332211,V(0,0,2));
-walls(house,3.8,3,0xe8c98f);
-const waver=gorilla(0x6b4a2f); waver.g.position.set(-.8,0,-2); waver.g.rotation.y=Math.PI; house.g.add(waver.g);
-button(house,.4,1,-1.8,"PRESS TO LEAVE",()=>go("lobby"));
-box(house.g,0x884422,2.5,.4,-2.5,1.8,.8,1.4);
+// ---------- HOUSES (inside the two game modes) ----------
+const wavers=[];
+function addHouse(a,x,z,dir){
+  const c=0xe8c98f;
+  box(a.g,0xb5824f,x,.06,z,7,.04,7);                       // floor
+  solid(a,c,x-dir*3.5,1.5,z,.3,3,7.3);                     // back wall
+  solid(a,c,x,1.5,z-3.5,7,3,.3); solid(a,c,x,1.5,z+3.5,7,3,.3);
+  [-1,1].forEach(k=>solid(a,c,x+dir*3.5,1.5,z+k*2.45,.3,3,2.4)); // front wall with a doorway
+  box(a.g,c,x+dir*3.5,2.75,z,.3,.5,2.5);
+  box(a.g,0x993322,x,3.15,z,7.8,.3,7.8);                   // roof
+  const w=gorilla(0x6b4a2f); w.g.position.set(x-dir*2.4,0,z-1); w.g.rotation.y=-dir*Math.PI/2; a.g.add(w.g); wavers.push(w);
+  button(a,x-dir*2.4,1,z+.6,"PRESS TO LEAVE",()=>go("lobby"));
+}
 
 // ---------- VENT (admin room) ----------
 const vent=area("vent",2000,16,0x555566,0x111118,V(0,0,4));
@@ -361,6 +367,7 @@ for(let i=0;i<220;i++){ const p=roads[i%roads.length], q=rnd(380); banana(wheeli
 button(wheelie,-3,1,4,"BACK TO LOBBY",()=>go("lobby"));
 button(wheelie,3,1,4,"BIKE SHOP",()=>go("shop"),0x22aaff);
 label(wheelie.g,"Grab orange grip + twist to ride",0,3,-6,5);
+addHouse(wheelie,-11,14,1);
 
 // ---------- BIKE SHOP ----------
 const shop=area("shop",3000,18,0x999999,0x223344,V(0,0,4));
@@ -383,8 +390,9 @@ button(shop,0,1,5.5,"BACK",()=>go("wheelie"));
 const inf=area("infection",5000,200,0x3f9a35,0x87ceeb,V(0,0,10));
 walls(inf,98,8,0x5b4632);
 [[-40,-30,18],[45,35,24],[30,-55,14],[-55,50,16]].forEach(([x,z,r])=>{ cyl(inf.g,0x2a8fd6,x,.01,z,r,.04); inf.water.push({x:x+inf.ox,z,r}); });
-trees(inf,260,94,(x,z)=>(Math.abs(x)<8&&Math.abs(z-6)<12)||inf.water.some(w=>Math.hypot(x+inf.ox-w.x,z-w.z)<w.r+2));
-for(let i=0;i<40;i++) solid(inf,0x888877,rnd(85),(i%3+1)*.3,rnd(85),3,(i%3+1)*.6,3);
+trees(inf,260,94,(x,z)=>(Math.abs(x)<8&&Math.abs(z-6)<12)||(Math.abs(x-14)<8&&Math.abs(z-6)<8)||inf.water.some(w=>Math.hypot(x+inf.ox-w.x,z-w.z)<w.r+2));
+for(let i=0;i<40;i++){ const x=rnd(85), z=rnd(85); if(Math.abs(x-14)<7&&Math.abs(z-6)<7) continue; solid(inf,0x888877,x,(i%3+1)*.3,z,3,(i%3+1)*.6,3); }
+addHouse(inf,14,6,-1);
 const grass=new THREE.InstancedMesh(coneG,M(0x66cc44),1500), go3=new THREE.Object3D();
 for(let i=0;i<1500;i++){ go3.position.set(rnd(95),.15,rnd(95)); go3.scale.set(.12,.3,.12); go3.updateMatrix(); grass.setMatrixAt(i,go3.matrix); }
 grass.frustumCulled=false; inf.g.add(grass);
@@ -395,7 +403,7 @@ const LAVA=0xff4a00;
 const bots=[0,1,2,3].map(i=>{ const a=gorilla(colors[i+1]); inf.g.add(a.g); a.g.position.set(-9+i*6,0,-10); return {a,lava:false,dir:Math.random()*6}; });
 
 // invisible roof height for each map
-Object.entries({lobby:5,house:3.2,vent:4,wheelie:45,shop:4,infection:12}).forEach(([k,v])=>areas[k].roof=v);
+Object.entries({lobby:5,vent:4,wheelie:45,shop:4,infection:12}).forEach(([k,v])=>areas[k].roof=v);
 
 // ---------- moving between areas ----------
 let cur=lobby, vel=V(), riding=null, bike=null, msgT=0, wheelT=0;
@@ -407,7 +415,7 @@ function go(name){
   cur.g.visible=false; cur=areas[name]; cur.g.visible=true;
   scene.background.set(cur.sky);
   riding=null; vel.set(0,0,0);
-  if(name!=="vent") rig.scale.setScalar(name==="lobby"||name==="house"?rig.scale.x:1);
+  if(name!=="vent") rig.scale.setScalar(name==="lobby"?rig.scale.x:1);
   rig.rotation.y=0; rig.position.set(0,0,0); rig.updateMatrixWorld(true);
   const h=headPos();
   rig.position.set(cur.ox+cur.spawn.x-h.x, 0, cur.spawn.z-h.z);
@@ -765,7 +773,7 @@ function frame(){
   rh.grip.getObjectByName("held").scale.setScalar(bite?1-bite*.4:1);
 
   // waving monkey
-  waver.hr.position.set(.45+Math.sin(time*7)*.18,1.55,-.1); waver.arms();
+  wavers.forEach(w=>{ w.hr.position.set(.45+Math.sin(time*7)*.18,1.55,-.1); w.arms(); });
   selfUpdate(lavaMe?LAVA:save.color);
 
   infection(dt);
