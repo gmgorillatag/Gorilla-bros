@@ -289,6 +289,7 @@ for(let i=0;i<14;i++) banana(lobby,rnd(12),.3,rnd(12));
 const panel={g:new THREE.Group(),rows:[]};
 lobby.g.add(panel.g); panel.g.visible=false;
 label(panel.g,"ADMIN PANEL",6,2.3,-9,2.4);
+box(panel.g,0x2d2d44,7.2,.275,-9,6.6,.55,.9); // admin panel table
 function adminButton(x,y,z,t,fn){
   const b=button(lobby,x,y,z,t,()=>{ if(admin) fn(); },0x8800ff);
   panel.g.add(b.cap,b.label); b.hidden=()=>!admin; lobby.g.children.filter(c=>c.position.x===x&&c.position.z===z).forEach(c=>panel.g.add(c));
@@ -318,18 +319,22 @@ function addHouse(a,x,z,dir){
 // ---------- VENT (admin room) ----------
 const vent=area("vent",2000,16,0x555566,0x111118,V(0,0,4));
 walls(vent,7.5,4,0x777788);
-label(vent.g,"MOD MENU 1",-4,2,-5,2); label(vent.g,"MOD MENU 2",0,2,-5,2); label(vent.g,"ADMIN COSMETICS",4,2,-5,2);
+// one table per menu, three evenly spaced buttons on each
+[["MOD MENU 1",-4.4,-3.5],["MOD MENU 2",0,-3.5],["NAME TAGS",4.4,-3.5],["ADMIN COSMETICS",5,1]].forEach(([title,x,z])=>{
+  solid(vent,0x2d2d44,x,.275,z,title==="ADMIN COSMETICS"?2.6:3.6,.55,.9);
+  label(vent.g,title,x,1.6,z-.4,2.4);
+});
 const mods={fly:false,zero:false};
-button(vent,-5,1,-4,"FLY",()=>{mods.fly=!mods.fly;say("Fly "+(mods.fly?"ON - hold trigger":"OFF"));});
-button(vent,-4,1,-4,"0 GRAVITY",()=>{mods.zero=!mods.zero;say("Zero gravity "+(mods.zero?"ON":"OFF"));});
-button(vent,-3,1,-4,"BANANAS",()=>spawnBananas(vent,rig.position,20));
-button(vent,-1,1,-4,"SHRINK",()=>setScale(rig.scale.x*.7));
-button(vent,0,1,-4,"GROW",()=>setScale(rig.scale.x*1.4));
-button(vent,1,1,-4,"NORMAL",()=>setScale(1));
-button(vent,3.5,1,-4,"CROWN",()=>wearItem("crown"),0xffcc00);
-button(vent,4.5,1,-4,"CAPE",()=>wearItem("galaxy"),0x8833cc);
+button(vent,-5.5,1,-3.5,"FLY",()=>{mods.fly=!mods.fly;say("Fly "+(mods.fly?"ON - hold trigger":"OFF"));});
+button(vent,-4.4,1,-3.5,"0 GRAVITY",()=>{mods.zero=!mods.zero;say("Zero gravity "+(mods.zero?"ON":"OFF"));});
+button(vent,-3.3,1,-3.5,"BANANAS",()=>spawnBananas(vent,rig.position,20));
+button(vent,-1.1,1,-3.5,"SHRINK",()=>setScale(rig.scale.x*.7));
+button(vent,0,1,-3.5,"GROW",()=>setScale(rig.scale.x*1.4));
+button(vent,1.1,1,-3.5,"NORMAL",()=>setScale(1));
+button(vent,4.45,1,1,"CROWN",()=>wearItem("crown"),0xffcc00);
+button(vent,5.55,1,1,"CAPE",()=>wearItem("galaxy"),0x8833cc);
 const TAGS=["OWNER","CO OWNER","ADMIN"];
-TAGS.forEach((t,i)=>button(vent,-5+i*1.5,1,-2,t+" TAG",()=>{ save.tag=save.tag===t?null:t; store(); say(save.tag?"Tag: "+t:"Tag removed"); },0xffaa00));
+TAGS.forEach((t,i)=>button(vent,3.3+i*1.1,1,-3.5,t+" TAG",()=>{ save.tag=save.tag===t?null:t; store(); say(save.tag?"Tag: "+t:"Tag removed"); },0xffaa00));
 button(vent,0,1,5.5,"LEAVE VENT",()=>go("lobby"));
 function setScale(s){
   s=Math.min(4,Math.max(.3,s));
