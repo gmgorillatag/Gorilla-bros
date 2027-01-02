@@ -81,7 +81,6 @@ function walls(a,half,h,c){
 }
 function button(a,x,y,z,text,fn,color=0xe02020){
   y*=.55; // buttons sit lower
-  cyl(a.g,0x444444,x,y/2,z,.06,y);
   const cap=cyl(a.g,color,x,y+.04,z,.13,.08);
   const l=label(a.g,text,x,y+.35,z,.9);
   const b={pos:V(x+a.ox,y+.05,z),cap,label:l,fn,down:false,y:y+.04};
@@ -108,12 +107,15 @@ function trees(a,n,half,avoid){
 
 // ---------- gorillas ----------
 // hand: long tapered forearm, palm, four fingers and a thumb that curl when you squeeze
-const armG=new THREE.CylinderGeometry(.07,.1,.42,10);
+const armG=new THREE.CylinderGeometry(1,1,1,10), UP=new THREE.Vector3(0,1,0);
+function stretch(m,a,b,r){ // lay a cylinder from point a to point b
+  const d=b.clone().sub(a), len=d.length()||.001;
+  m.position.copy(a).add(b).multiplyScalar(.5); m.scale.set(r,len,r);
+  m.quaternion.setFromUnitVectors(UP,d.normalize());
+}
 function makeHand(color){
   const root=new THREE.Group(), meshes=[], fingers=[];
   const part=(par,x,y,z,w,h,d)=>{ const m=box(par,color,x,y,z,w,h,d); meshes.push(m); return m; };
-  const arm=new THREE.Group(); arm.position.z=.32; root.add(arm);
-  const fa=new THREE.Mesh(armG,M(color)); fa.rotation.x=Math.PI/2; arm.add(fa); meshes.push(fa);
   part(root,0,0,0,.15,.1,.16);
   [-.05,-.017,.017,.05].forEach(x=>{ const f=new THREE.Group(); f.position.set(x,0,-.08); root.add(f); part(f,0,0,-.04,.032,.05,.08); fingers.push(f); });
   const thumb=new THREE.Group(); thumb.position.set(-.085,0,-.02); thumb.rotation.y=.5; root.add(thumb); part(thumb,-.02,0,-.03,.04,.05,.07);
@@ -143,7 +145,18 @@ function gorilla(color){
       const old=par.getObjectByName(slot); if(old) par.remove(old);
       if(id && ITEMS[id]){ const w=new THREE.Group(); w.name=slot; ITEMS[id].make(w); par.add(w); }
     }};
-  o.paint(color); return o;
+  const limbs=[0,1,2,3,4,5].map(()=>{ const m=new THREE.Mesh(armG,M(color)); g.add(m); fur.push(m); return m; });
+  o.arms=()=>{
+    const yaw=body.rotation.y, cs=Math.cos(yaw), sn=Math.sin(yaw);
+    [[-1,hl],[1,hr]].forEach(([side,hand],i)=>{
+      const sh=V(body.position.x+cs*side*.23, body.position.y-.24, body.position.z-sn*side*.23);
+      const wr=hand.position.clone();
+      const el=sh.clone().add(wr).multiplyScalar(.5).add(V(cs*side*.13,-.07,-sn*side*.13));
+      stretch(limbs[i*3],sh,el,.095); stretch(limbs[i*3+1],el,wr,.08);
+      limbs[i*3+2].position.copy(el); limbs[i*3+2].scale.set(.095,.16,.095);
+    });
+  };
+  o.paint(color); o.arms(); return o;
 }
 
 // ---------- cosmetics ----------
@@ -210,10 +223,12 @@ colors.forEach((c,i)=>button(lobby,-7,1,-2+i*.6,"",()=>{save.color=c;store();},c
 
 // cosmetics shop (right wall)
 label(lobby.g,"COSMETICS - 1 BANANA EACH",12,2.6,1,4,-Math.PI/2);
+solid(lobby,0x7a4a24,10.8,.3,1.2,1.4,.6,10); // showcase counter
+box(lobby.g,0xe8d9b0,10.8,.59,1.2,1.5,.03,10.1);
+const REST={tophat:-.185,party:-.19,vest:.64,cape:.8,pop:.02,apple:-.02,burger:-.055}; // sits each item on the counter
 Object.keys(ITEMS).filter(k=>!ITEMS[k].admin).forEach((k,i)=>{
-  const b=button(lobby,10,1,-3+i*1.4,ITEMS[k].name,()=>buyItem(k),0x22aaff); b.label.rotation.y=-Math.PI/2;
-  const d=new THREE.Group(); d.position.set(11.2,1.4,-3+i*1.4); lobby.g.add(d);
-  const p=new THREE.Group(); ITEMS[k].make(p); p.position.y={head:-.25,body:.4,food:0}[ITEMS[k].slot]; d.add(p);
+  const b=button(lobby,10.35,.6/.55,-3+i*1.4,ITEMS[k].name,()=>buyItem(k),0x22aaff);
+  const p=new THREE.Group(); ITEMS[k].make(p); p.position.set(11.2,.61+REST[k],-3+i*1.4); p.rotation.y=-Math.PI/2; lobby.g.add(p);
 });
 function wearItem(k){ const s=ITEMS[k].slot; save[s]=save[s]===k?null:k; store(); }
 function buyItem(k){
@@ -230,6 +245,7 @@ box(lobby.g,0x222222,0,1.9,6.6,2.6,1.4,.1);
 solid(lobby,0x8b5a2b,-4,.11,7,1.1,.22,1.1); // stool: low enough to step onto
 const screen=label(lobby.g,"CODE: ----",0,2.2,6.53,2.2,Math.PI);
 const status=label(lobby.g,"Type 4 numbers",0,1.6,6.53,2.2,Math.PI);
+box(lobby.g,0x5a3a1e,.25,.247,5.43,3.5,.494,.95); // computer desk
 function key(x,z,t,fn){ const b=button(lobby,x,.9,z,t,fn,0x888888); b.label.scale.set(.3,.6,1); b.label.position.y-=.18; }
 for(let i=0;i<10;i++) key(1.2-(i%5)*.4, 5.2+Math.floor(i/5)*.45, String(i), ()=>{typed=(typed+i).slice(-4); screen.set("CODE: "+typed);});
 key(-1.2,5.2,"HOST",()=>host()); key(-1.2,5.65,"JOIN",()=>join());
@@ -241,6 +257,16 @@ function cycleName(){
 }
 key(1.7,5.65,"CHANGE NAME",cycleName);
 
+// mirror: an opening in the wall with a reflected copy of you behind it
+const MIRROR={x:-6,w:3,z:-13.75};
+lobby.g.children[1].visible=false; // north wall stays solid, redrawn around the mirror
+box(lobby.g,0x8b6b4a,-10.75,1.5,-14,6.5,3,.5); box(lobby.g,0x8b6b4a,4.75,1.5,-14,18.5,3,.5);
+box(lobby.g,0x8b6b4a,MIRROR.x,2.85,-14,MIRROR.w,.3,.5);
+[-1,1].forEach(k=>box(lobby.g,0xd4af37,MIRROR.x+k*1.55,1.35,-13.7,.12,2.7,.12));
+box(lobby.g,0xd4af37,MIRROR.x,2.72,-13.7,3.22,.12,.12); box(lobby.g,0xd4af37,MIRROR.x,.04,-13.7,3.22,.08,.12);
+box(lobby.g,0x6688aa,MIRROR.x,-.5,-21,12,1,14);
+const reflection=gorilla(save.color); lobby.g.add(reflection.g);
+const refName=label(lobby.g,"",0,0,0,.6), refTag=label(lobby.g,"",0,0,0,.6);
 // the vent
 box(lobby.g,0x777777,-11,.6,-11,1.4,1.2,.4);
 for(let i=0;i<5;i++) box(lobby.g,0x222222,-11,.25+i*.17,-10.79,1.1,.06,.02);
@@ -250,7 +276,8 @@ button(lobby,-11,.8,-10,"OPEN VENT",()=>admin?go("vent"):say("Admin only!"));
 let pin="";
 const pinScreen=label(lobby.g,"PIN: ----",-8.6,1.9,-10,1.3);
 const PAD=[["1","2","3"],["4","5","6"],["7","8","9"],["CLR","0","OK"]];
-PAD.forEach((row,r)=>row.forEach((t,c)=>button(lobby,-8.2-r*.45,.9,-11.5+c*.5,t,()=>pressPin(t),0x888888)));
+box(lobby.g,0x5a3a1e,-8.88,.247,-11,1.75,.494,1.45); // PIN table
+PAD.forEach((row,r)=>row.forEach((t,c)=>{ const b=button(lobby,-8.2-r*.45,.9,-11.5+c*.5,t,()=>pressPin(t),0x888888); b.label.scale.set(.3,.6,1); b.label.position.y-=.18; }));
 function pressPin(t){
   if(t==="CLR") pin="";
   else if(t==="OK"){ if(pin===ADMIN_CODE){admin=true; panel.g.visible=true; say("Admin unlocked");} else say("Wrong PIN"); pin=""; }
@@ -340,9 +367,9 @@ const shop=area("shop",3000,18,0x999999,0x223344,V(0,0,4));
 walls(shop,8.5,4,0xddddee);
 label(shop.g,"BIKE SHOP",0,3,-8.2,5);
 Object.keys(BIKES).forEach((k,i)=>{
-  const x=-4.5+i*3, b=BIKES[k], m=makeBike(k); m.g.position.set(x,0,-4); m.g.rotation.y=Math.PI/2; shop.g.add(m.g);
+  const x=-4.5+i*3, b=BIKES[k], m=makeBike(k); box(shop.g,0x555566,x,.15,-3.6,2.2,.3,2.6); m.g.position.set(x,.3,-4); m.g.rotation.y=Math.PI/2; shop.g.add(m.g);
   label(shop.g,b.price?b.price+" bananas":"FREE",x,1.8,-4,1.6);
-  button(shop,x,1,-2,b.name,()=>{
+  button(shop,x,.3/.55,-2.55,b.name,()=>{
     if(!save.owned.includes(k)){
       if(save.bananas<b.price) return say("Need "+b.price+" bananas");
       save.bananas-=b.price; save.owned.push(k);
@@ -366,6 +393,9 @@ button(inf,-2,1,12,"BACK TO LOBBY",()=>go("lobby"));
 button(inf,2,1,12,"NEW ROUND",()=>startRound());
 const LAVA=0xff4a00;
 const bots=[0,1,2,3].map(i=>{ const a=gorilla(colors[i+1]); inf.g.add(a.g); a.g.position.set(-9+i*6,0,-10); return {a,lava:false,dir:Math.random()*6}; });
+
+// invisible roof height for each map
+Object.entries({lobby:5,house:3.2,vent:4,wheelie:45,shop:4,infection:12}).forEach(([k,v])=>areas[k].roof=v);
 
 // ---------- moving between areas ----------
 let cur=lobby, vel=V(), riding=null, bike=null, msgT=0, wheelT=0;
@@ -397,6 +427,8 @@ const hands=[0,1].map(i=>{
   c.addEventListener("connected",e=>{h.side=e.data.handedness; h.pad=e.data.gamepad;});
   return h;
 });
+const me=gorilla(save.color); scene.add(me.g);
+me.head.visible=me.hl.visible=me.hr.visible=false; // you only see your body and arms
 const pressed=(h,i)=>!!(h.pad && h.pad.buttons[i] && h.pad.buttons[i].pressed);
 const keys={};
 addEventListener("keydown",e=>{
@@ -529,7 +561,35 @@ function walk(dt){
     rig.position.y=floor; if(vel.y<0) vel.y=0;
     if(!pushes){ const k=Math.max(0,1-dt*8); vel.x*=k; vel.z*=k; }
   }
+  const over=headPos().y+.2*s-cur.roof; // bump your head on the roof
+  if(over>0){ rig.position.y=Math.max(floor,rig.position.y-over); if(vel.y>0) vel.y=0; }
   if(cur.water.some(w=>Math.hypot(feet.x-w.x,feet.z-w.z)<w.r) && rig.position.y<.2){ vel.x*=.9; vel.z*=.9; }
+}
+
+// ---------- my body, arms and reflection ----------
+function selfUpdate(color){
+  rig.updateMatrixWorld(true);
+  const vr=renderer.xr.isPresenting, s=rig.scale.x, eye=headPos(), f=V(); camera.getWorldDirection(f);
+  const yaw=Math.atan2(-f.x,-f.z), rh=rightHand(), lh=hands.find(h=>h!==rh);
+  const local=w=>w.sub(rig.position).divideScalar(s);
+  const handAt=(h,side)=>vr?h.grip.getWorldPosition(V()):V(eye.x+Math.cos(yaw)*side*.4*s-Math.sin(yaw)*.25*s, eye.y-.6*s, eye.z-Math.sin(yaw)*side*.4*s-Math.cos(yaw)*.25*s);
+  me.g.position.copy(rig.position); me.g.scale.setScalar(s);
+  me.body.position.copy(local(eye.clone().add(V(Math.sin(yaw)*.17*s,0,Math.cos(yaw)*.17*s)))); me.body.rotation.y=yaw;
+  me.hl.position.copy(local(handAt(lh,-1))); me.hr.position.copy(local(handAt(rh,1)));
+  me.paint(color); me.wear("body",save.body); me.arms();
+
+  // mirror image
+  const flip=w=>V(w.x-lobby.ox, w.y, 2*MIRROR.z-w.z);
+  const turned=(obj,src)=>{ const q=src.getWorldQuaternion(new THREE.Quaternion()); obj.quaternion.set(-q.x,-q.y,q.z,q.w).multiply(new THREE.Quaternion(0,1,0,0)); };
+  const r=reflection;
+  r.head.position.copy(flip(eye)); r.body.position.copy(flip(eye)); r.body.rotation.y=Math.PI-yaw;
+  r.hl.position.copy(flip(handAt(lh,-1))); r.hr.position.copy(flip(handAt(rh,1)));
+  turned(r.head,camera); if(vr){ turned(r.hl,lh.grip); turned(r.hr,rh.grip); }
+  r.hands.l.curl(lh.curl); r.hands.r.curl(rh.curl);
+  r.paint(color); r.wear("head",save.head); r.wear("body",save.body); r.wear("food",save.food); r.arms();
+  const at=flip(eye);
+  refName.set(save.name||"Gorilla"); refName.position.set(at.x,at.y+.45,at.z);
+  refTag.set(save.tag||""); refTag.position.set(at.x,at.y+.65,at.z); refTag.visible=!!save.tag;
 }
 
 // ---------- multiplayer ----------
@@ -598,8 +658,9 @@ function apply(d){
   o.a.g.scale.setScalar(1);
   o.a.paint(lavaSet.has(d.id)&&d.area==="infection"?LAVA:d.color);
   ["head","body","food"].forEach(s=>o.a.wear(s,d[s]));
-  if(d.name!==o.nameText){ o.nameText=d.name; if(o.nameLbl){ o.a.head.remove(o.nameLbl); o.nameLbl=null; } if(d.name) o.nameLbl=label(o.a.head,d.name,0,.62,0,.6); }
-  if(d.tag!==o.tagName){ o.tagName=d.tag; if(o.nameTag){ o.a.head.remove(o.nameTag); o.nameTag=null; } if(d.tag) o.nameTag=label(o.a.head,d.tag,0,.86,0,.6); }
+  if(d.name!==o.nameText){ o.nameText=d.name; if(o.nameLbl){ o.a.head.remove(o.nameLbl); o.nameLbl=null; } if(d.name) o.nameLbl=label(o.a.head,d.name,0,.62,0,.6,Math.PI); }
+  if(d.tag!==o.tagName){ o.tagName=d.tag; if(o.nameTag){ o.a.head.remove(o.nameTag); o.nameTag=null; } if(d.tag) o.nameTag=label(o.a.head,d.tag,0,.86,0,.6,Math.PI); }
+  o.a.arms();
   o.pos=d.h; o.bananas=d.bananas;
   o.a.hands.l.curl(d.gl||0); o.a.hands.r.curl(d.gr||0);
 }
@@ -638,7 +699,7 @@ function infection(dt){
       restartT+=dt; if(restartT>5) startRound(); else if(restartT<1) say("Everyone is lava! New round soon");
     }
   }
-  bots.forEach((b,i)=>{ b.a.paint(b.lava?LAVA:colors[i+1]); b.a.hl.position.y=.8+Math.sin(time*8+i)*.25; b.a.hr.position.y=.8-Math.sin(time*8+i)*.25; });
+  bots.forEach((b,i)=>{ b.a.paint(b.lava?LAVA:colors[i+1]); b.a.hl.position.y=.8+Math.sin(time*8+i)*.25; b.a.hr.position.y=.8-Math.sin(time*8+i)*.25; b.a.arms(); });
 }
 
 // ---------- main loop ----------
@@ -704,7 +765,8 @@ function frame(){
   rh.grip.getObjectByName("held").scale.setScalar(bite?1-bite*.4:1);
 
   // waving monkey
-  waver.hr.position.set(.45+Math.sin(time*7)*.18,1.55,-.1);
+  waver.hr.position.set(.45+Math.sin(time*7)*.18,1.55,-.1); waver.arms();
+  selfUpdate(lavaMe?LAVA:save.color);
 
   infection(dt);
 
@@ -730,7 +792,7 @@ function frame(){
   hud.set((msgT>0?msg+" | ":"")+save.bananas+" bananas");
   renderer.render(scene,camera);
 }
-function label3(o,t){ if(!o.tag) o.tag=label(o.a.head,t,0,.45,0,.4); }
+function label3(o,t){ if(!o.tag) o.tag=label(o.a.head,t,0,.45,0,.4,Math.PI); }
 
 go("lobby");
 renderer.setAnimationLoop(frame);
