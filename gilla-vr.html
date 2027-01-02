@@ -52,17 +52,29 @@ const ball=(p,c,x,y,z,rx,ry=rx,rz=rx)=>mesh(ballG,c,p,x,y,z,rx,ry,rz);
 const cyl=(p,c,x,y,z,r,h)=>mesh(cylG,c,p,x,y,z,r,h,r);
 const cone=(p,c,x,y,z,r,h)=>mesh(coneG,c,p,x,y,z,r,h,r);
 
-function label(par,text,x,y,z,w=1.2,ry=0){
+// cheerful 3D signs: bright face, white outlined lettering, a thick block and a gold rim
+const CHEER=["#ff4f81","#ff8c1a","#17b85a","#1e9bff","#9b4dff","#00b8a9"];
+const DARK=[0xa8204a,0xa85500,0x0b6e34,0x0d5c9e,0x5a2399,0x006e65];
+function label(par,text,x,y,z,w=1.2,ry=0,flat=false){
   const cv=document.createElement("canvas"); cv.width=512; cv.height=128;
   const tex=new THREE.CanvasTexture(cv);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4), new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
   m.position.set(x,y,z); m.rotation.y=ry; par.add(m);
+  let slab=null;
+  if(!flat){ // flat is for the text stuck to your own view
+    box(m,0xffd21f,0,0,-.03,w*1.08,w/4*1.2,.04);
+    slab=box(m,DARK[0],0,0,-.08,w*1.04,w/4*1.1,.07);
+  }
   m.set = t => {
     if (m.text===t) return; m.text=t;
-    const c=cv.getContext("2d"); c.fillStyle="#1b1b24"; c.fillRect(0,0,512,128);
-    c.fillStyle="#fff"; c.textAlign="center"; c.textBaseline="middle";
-    let s=56; do { c.font="bold "+s+"px sans-serif"; s-=4; } while (c.measureText(t).width>490 && s>16);
-    c.fillText(t,256,64); tex.needsUpdate=true;
+    const k=[...t].reduce((n,ch)=>n+ch.charCodeAt(0),0)%CHEER.length;
+    const c=cv.getContext("2d"); c.fillStyle=CHEER[k]; c.fillRect(0,0,512,128);
+    c.fillStyle="rgba(255,255,255,0.25)"; c.fillRect(0,0,512,50); // shine
+    c.textAlign="center"; c.textBaseline="middle";
+    let size=68; do { c.font="900 "+size+"px 'Comic Sans MS', sans-serif"; size-=4; } while (c.measureText(t).width>470 && size>16);
+    c.lineWidth=10; c.lineJoin="round"; c.strokeStyle="#33164d"; c.strokeText(t,256,68);
+    c.fillStyle="#fff"; c.fillText(t,256,68); tex.needsUpdate=true;
+    if(slab) slab.material=M(DARK[k]);
   };
   m.set(text); return m;
 }
@@ -200,8 +212,9 @@ const board=(()=>{
   const tex=new THREE.CanvasTexture(cv);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.25),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
   m.position.set(-13.5,2.6,0); m.rotation.y=Math.PI/2; lobby.g.add(m);
+  box(m,0xffd21f,0,0,-.04,3.85,2.5,.05); box(m,0x5a2399,0,0,-.12,3.75,2.4,.12);
   return {set(lines){
-    const c=cv.getContext("2d"); c.fillStyle="#1b1b24"; c.fillRect(0,0,512,320);
+    const c=cv.getContext("2d"); c.fillStyle="#6a2fc2"; c.fillRect(0,0,512,320); c.fillStyle="#ff4f81"; c.fillRect(0,0,512,85);
     c.fillStyle="#ffe135"; c.font="bold 44px sans-serif"; c.textAlign="center"; c.fillText("TOP BANANAS",256,60);
     c.fillStyle="#fff"; c.font="36px sans-serif"; c.textAlign="left";
     lines.forEach((l,i)=>c.fillText(l,40,120+i*40)); tex.needsUpdate=true;
@@ -412,8 +425,8 @@ Object.entries({lobby:5,vent:4,wheelie:45,shop:4,infection:12}).forEach(([k,v])=
 
 // ---------- moving between areas ----------
 let cur=lobby, vel=V(), riding=null, bike=null, msgT=0, wheelT=0;
-const hud=label(camera,"",0,-.28,-.9,.6); hud.material.depthTest=false; hud.renderOrder=9;
-const selfTag=label(camera,"",0,.32,-1,.8); selfTag.material.depthTest=false; selfTag.renderOrder=9;
+const hud=label(camera,"",0,-.28,-.9,.6,0,true); hud.material.depthTest=false; hud.renderOrder=9;
+const selfTag=label(camera,"",0,.32,-1,.8,0,true); selfTag.material.depthTest=false; selfTag.renderOrder=9;
 let msg="";
 function say(t){ msg=t; msgT=3; }
 function go(name){
