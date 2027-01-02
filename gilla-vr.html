@@ -95,12 +95,12 @@ function button(a,x,y,z,text,fn,color=0xe02020){
   const b={pos:V(x+a.ox,y+.05,z),cap,label:l,fn,down:false,y:y+.04};
   a.buttons.push(b); return b;
 }
-function banana(a,x,y,z,value=1,temp=false){
+function banana(a,x,y,z,value=10,temp=false){
   const m=new THREE.Group(); m.position.set(x,y,z); a.g.add(m);
   [-1,0,1].forEach(i=>{ const s=ball(m,0xffe135,i*.09,Math.abs(i)*.05,0,.07,.045,.045); s.rotation.z=i*.5; });
   a.bananas.push({m,value,temp,wait:0});
 }
-function spawnBananas(a,at,n=10){ for(let i=0;i<n;i++) banana(a, at.x-a.ox+Math.random()*6-3, .3, at.z+Math.random()*6-3, 1, true); }
+function spawnBananas(a,at,n=10){ for(let i=0;i<n;i++) banana(a, at.x-a.ox+Math.random()*6-3, .3, at.z+Math.random()*6-3, 10, true); }
 const rnd=(n)=>Math.random()*n*2-n;
 
 function trees(a,n,half,avoid){
